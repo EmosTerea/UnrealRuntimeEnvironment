@@ -26,5 +26,7 @@ RUN groupadd -g $GID game && \
 # give the user write access to the game folder
 RUN mkdir -p /game && chown -R game:game /game
 
+# test commit
+
 USER game
 WORKDIR /game
