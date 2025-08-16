@@ -1,38 +1,79 @@
-version: "3.9"          # works with both Compose v1 and v2 CLIs
+version: "3.9"
+
+x-common: &common
+  build:
+    context: .
+    args:
+      BASE_IMAGE: ${BASE_IMAGE:-ubuntu:22.04}
+      UID: ${UID:-1000}
+      GID: ${GID:-1000}
+  user: "${UID:-1000}:${GID:-1000}"
+  container_name: drone2
+  environment:
+    DISPLAY: ${DISPLAY}
+    XDG_RUNTIME_DIR: /run/user/${UID}
+    WAYLAND_DISPLAY: ${WAYLAND_DISPLAY:-wayland-0}
+  volumes:
+    - /tmp/.X11-unix:/tmp/.X11-unix
+    - /run/user/${UID}:/run/user/${UID}   # Wayland / Pulse
+    - /dev/snd:/dev/snd
+    - ${HOME}/vs_code_projects/UnrealRuntimeEnvironment:/game
+  stdin_open: true
+  tty: true
+  group_add:
+    - video
+    - render
 
 services:
-  drone:
-    build:
-      context: .
-      args:
-        UID: ${UID:-1000}
-        GID: ${GID:-1000}
-    user: "${UID:-1000}:${GID:-1000}"   # run as that same user
-    container_name: drone2
-
-    # --- X‑server / Pulse‑Audio ---
-    environment:
-      DISPLAY: ${DISPLAY}              # forwarded from host shell
-      XDG_RUNTIME_DIR: /run/user/${UID}
-      # ↓ guarantees GPU access even on *very* old Compose versions
-      NVIDIA_VISIBLE_DEVICES: all
-      NVIDIA_DRIVER_CAPABILITIES: compute,utility,graphics,video
-
-    volumes:
-      - /tmp/.X11-unix:/tmp/.X11-unix   # X socket
-      - /run/user/${UID}:/run/user/${UID}  # Wayland / Pulse (matches XDG_RUNTIME_DIR)
-      - /dev/snd:/dev/snd               # ALSA devices
-      - ${HOME}/Unreal/projects/Drone2170725:/game  # packaged game
-
-    # --- interactive terminal, same as -it ---
-    stdin_open: true
-    tty: true
-
-    # --- GPU reservation (preferred; ignored on old Compose, but parsed) ---
+  # NVIDIA path (requires NVIDIA drivers + nvidia-container-toolkit on host)
+  drone-nvidia:
+    <<: *common
+    profiles: ["nvidia"]
+    # works like `--gpus all`
     deploy:
       resources:
         reservations:
           devices:
             - driver: nvidia
-              count: all            # “take every GPU you find”
-              capabilities: [gpu]   # add utility/compute/video as needed
+              count: all
+              capabilities: [compute,utility,graphics,video]
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,graphics,video
+
+  # AMD/Intel path via DRM (/dev/dri) + Mesa/Vulkan inside container
+  drone-dri:
+    build:
+      context: .
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    user: "${UID:-1000}:${GID:-1000}"
+    container_name: drone2
+
+    environment:
+      DISPLAY: ${DISPLAY}
+      XDG_RUNTIME_DIR: /run/user/${UID}
+      SDL_VIDEODRIVER: x11
+      #WAYLAND_DISPLAY: ${WAYLAND_DISPLAY:-wayland-0}
+      # Optional nudges:
+      # MESA_LOADER_DRIVER_OVERRIDE: iris     # Intel Xe/iGPU
+      # LIBVA_DRIVER_NAME: iHD                # VA-API (video accel), harmless if unused
+      # # Prefer Intel ICD (avoids picking lavapipe):
+      # VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/intel_icd.x86_64.json
+
+    devices:
+      - /dev/dri:/dev/dri                    # <- the GPU nodes
+
+    group_add:
+      - "${VIDEO_GID}"                       # numeric GIDs from the host
+      - "${RENDER_GID}"
+
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - /run/user/${UID}:/run/user/${UID}
+      - /dev/snd:/dev/snd
+      - ${HOME}/vs_code_projects/UnrealRuntimeEnvironment:/game
+    #shm_size: "2gb"
+    stdin_open: true
+    tty: true
