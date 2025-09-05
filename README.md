@@ -57,7 +57,7 @@ docker stop drone2_packaged && docker rm -f drone2_packaged
 ## ROS 2 (rclUE) Notes
 - rclUE uses Fast DDS (`rmw_fastrtps_cpp`). The image installs `libtinyxml2-9` to satisfy Fast DDS.
 - With host networking, the game can discover/communicate with host ROS 2 nodes out of the box.
-- Optional (explicit RMW): set `RMW_IMPLEMENTATION=rmw_fastrtps_cpp` in `docker-compose.yml` if needed.
+- Explicit RMW is already set in compose; you can override per-invocation via env.
 
 ## Troubleshooting
 - Cannot open window: ensure X11 permission (run `xhost +local:`) and `$DISPLAY` is set.
