@@ -4,6 +4,9 @@ Run the packaged Unreal Engine game with GPU, audio, and ROS 2 (rclUE) inside Do
 
 ## Prerequisites
 - NVIDIA driver + NVIDIA Container Toolkit (`--gpus all` works; `nvidia-smi` runs on host).
+  The image does not install a specific NVIDIA driver; it relies on the host
+  driver mounted at runtime by the NVIDIA Container Toolkit. This keeps the
+  image portable across machines and avoids driver/library mismatches.
 - Linux desktop X11 available (DISPLAY set, e.g., `:0`). On first use: `xhost +local:`.
 - Docker and Docker Compose v2.
 - Game files present at `~/Unreal/projects/Drone2_packaged` (mapped to `/game`).
@@ -35,6 +38,10 @@ Notes:
   - Runtime dir: `/run/user/$UID`
   - Audio: `/dev/snd`
   - Game content: `~/Unreal/projects/Drone2_packaged -> /game`
+- GPU capabilities kept minimal: `graphics,utility,display,video` (no CUDA compute by default).
+ - Vulkan/EGL JSONs mounted from host: we bind-mount `/usr/share/vulkan/icd.d`
+   and `/usr/share/glvnd/egl_vendor.d` to ensure the Vulkan and EGL loaders
+   discover the NVIDIA driver properly across distros/toolkit versions.
 
 ## Logs
 - In‑game logs (host path):
@@ -67,6 +74,30 @@ docker stop drone2_packaged && docker rm -f drone2_packaged
 docker compose build --no-cache
 ```
 - Headless runs are not supported by this build; an active X11 display is required.
+ - `vulkaninfo` fails with `ERROR_INCOMPATIBLE_DRIVER`: confirm the two JSON
+   mounts exist in `docker-compose.yml` under the `volumes:` section:
+   - `/usr/share/vulkan/icd.d:/usr/share/vulkan/icd.d:ro`
+   - `/usr/share/glvnd/egl_vendor.d:/usr/share/glvnd/egl_vendor.d:ro`
+   These let the loader find `nvidia_icd.json` and `10_nvidia.json` from the host.
+
+### NVIDIA driver handling (important)
+- We do NOT install `libnvidia-*` packages inside the container. The NVIDIA
+  Container Toolkit mounts the host's driver libraries at runtime, which is the
+  recommended approach for portability and to avoid version skew.
+- If you need to enforce a minimum driver/toolkit requirement, add a constraint
+  in `docker-compose.yml`, for example:
+  - `NVIDIA_REQUIRE_CUDA: "cuda>=12.5 driver>=525"`
+  The official CUDA base images already set `NVIDIA_REQUIRE_CUDA` for the CUDA
+  version they contain; adding `driver>=...` is optional and will fail fast on
+  older host drivers.
+
+### When to use a CUDA base image
+If you later need CUDA user-space libraries (e.g., running CUDA kernels or
+DL frameworks inside this container), switch the base image in `Dockerfile` to
+`nvidia/cuda:<version>-runtime-ubuntu22.04` and re-enable the
+`compute` capability in compose. For UE runtime-only graphics, the current
+Ubuntu base + host-mounted drivers is preferred (smaller and more portable).
+
 
 ---
 Minimal, but covers what you need to build/run and read logs. Adjust the game path mapping in `docker-compose.yml` if your files live elsewhere.

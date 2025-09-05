@@ -1,5 +1,5 @@
-# Base image
-FROM nvidia/cuda:12.5.0-runtime-ubuntu22.04
+# Base image: lean, driver-agnostic runtime
+FROM ubuntu:22.04
 
 # --- packages ---
 RUN apt-get update && \
@@ -7,18 +7,23 @@ RUN apt-get update && \
     add-apt-repository universe && \
     apt-get update && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      libgl1 libgl1-mesa-glx libglu1-mesa \
+      # Graphics/Vulkan: use GLVND loaders; rely on host NVIDIA driver via Container Toolkit
+      libglvnd0 libgl1 libglx0 libegl1 libglu1-mesa \
+      mesa-utils \
       libx11-6 libxrandr2 libxinerama1 libxi6 libxcursor1 libudev1 \
       libfreetype6 libssl3 libpulse0 libsdl2-2.0-0 fonts-dejavu-core \
-      libnvidia-gl-575 \
-      libvulkan1 libvulkan-dev vulkan-tools \
-      libatomic1 libyaml-0-2 libyaml-dev libspdlog1 libspdlog-dev \
+      libvulkan1 vulkan-tools \
+      libatomic1 libyaml-0-2 libspdlog1 \
       libtinyxml2-9 && \
     rm -rf /var/lib/apt/lists/*
 
+# NOTE: Do not install a specific NVIDIA driver inside the image.
+# The NVIDIA Container Toolkit mounts the host's driver stack at runtime.
+
 # --- UE plugin symlinks ---
-RUN ln -sf /usr/lib/x86_64-linux-gnu/libyaml-0.so.2 /lib64/libyaml.so && \
-    ln -sf /usr/lib/x86_64-linux-gnu/libspdlog.so.1 /lib64/libspdlog.so.1
+# Provide unversioned names in standard lib dir so rclUE plugins resolve
+RUN ln -sf /usr/lib/x86_64-linux-gnu/libyaml-0.so.2 /usr/lib/x86_64-linux-gnu/libyaml.so && \
+    ln -sf /usr/lib/x86_64-linux-gnu/libspdlog.so.1 /usr/lib/x86_64-linux-gnu/libspdlog.so.1
 
 # --- add non‑root user that mirrors host UID/GID ---
 ARG UID=1000

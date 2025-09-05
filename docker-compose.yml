@@ -21,7 +21,10 @@ services:
       DISPLAY: ${DISPLAY}
       XDG_RUNTIME_DIR: /run/user/${UID:-1000}
       NVIDIA_VISIBLE_DEVICES: all
-      NVIDIA_DRIVER_CAPABILITIES: compute,utility,graphics,display,video
+      # Keep capabilities minimal for a UE runtime (no CUDA compute by default)
+      NVIDIA_DRIVER_CAPABILITIES: graphics,utility,display,video
+      # Optional: fail fast if host driver is too old for this image
+      # NVIDIA_REQUIRE_CUDA: "cuda>=12.5 driver>=525"
       # Explicitly align with packaged ROS 2 (Fast DDS)
       RMW_IMPLEMENTATION: rmw_fastrtps_cpp
 
@@ -29,6 +32,9 @@ services:
       - /tmp/.X11-unix:/tmp/.X11-unix
       - /run/user/${UID:-1000}:/run/user/${UID:-1000}
       - /dev/snd:/dev/snd
+      # Mount Vulkan/EGL driver JSONs from host so the loader can find NVIDIA
+      - /usr/share/vulkan/icd.d:/usr/share/vulkan/icd.d:ro
+      - /usr/share/glvnd/egl_vendor.d:/usr/share/glvnd/egl_vendor.d:ro
       - ${HOME}/Unreal/projects/Drone2_packaged:/game
 
     # interactive container
