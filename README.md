@@ -9,7 +9,7 @@ Run the packaged Unreal Engine game with GPU, audio, and ROS 2 (rclUE) inside Do
   image portable across machines and avoids driver/library mismatches.
 - Linux desktop X11 available (DISPLAY set, e.g., `:0`). On first use: `xhost +local:`.
 - Docker and Docker Compose v2.
-- Game files present at `~/Unreal/projects/Drone2_packaged` (mapped to `/game`).
+- Game files present at `~/Games/DronePacked` (mapped to `/game`).
 
 ## Build
 ```bash
@@ -37,7 +37,7 @@ Notes:
   - X11 socket: `/tmp/.X11-unix`
   - Runtime dir: `/run/user/$UID`
   - Audio: `/dev/snd`
-  - Game content: `~/Unreal/projects/Drone2_packaged -> /game`
+  - Game content: `~/Games/DronePacked -> /game`
 - GPU capabilities kept minimal: `graphics,utility,display,video` (no CUDA compute by default).
  - Vulkan/EGL JSONs mounted from host: we bind-mount `/usr/share/vulkan/icd.d`
    and `/usr/share/glvnd/egl_vendor.d` to ensure the Vulkan and EGL loaders
@@ -45,10 +45,10 @@ Notes:
 
 ## Logs
 - In‑game logs (host path):
-  `~/Unreal/projects/Drone2_packaged/Linux/Drone2/Saved/Logs/`
+  `~/Games/DronePacked/Linux/Drone2/Saved/Logs/`
 - Tail while running:
 ```bash
-tail -f ~/Unreal/projects/Drone2_packaged/Linux/Drone2/Saved/Logs/Drone2_2.log
+tail -f ~/Games/DronePacked/Linux/Drone2/Saved/Logs/Drone2.log
 ```
 
 ## Stopping & Cleanup
@@ -62,7 +62,7 @@ docker stop drone2_packaged && docker rm -f drone2_packaged
 ```
 
 ## ROS 2 (rclUE) Notes
-- rclUE uses Fast DDS (`rmw_fastrtps_cpp`). The image installs `libtinyxml2-9` to satisfy Fast DDS.
+- rclUE uses Fast DDS (`rmw_fastrtps_cpp`). The image installs `libtinyxml2-10` plus Fast DDS dependencies so the packaged ROS stack loads.
 - With host networking, the game can discover/communicate with host ROS 2 nodes out of the box.
 - Explicit RMW is already set in compose; you can override per-invocation via env.
 

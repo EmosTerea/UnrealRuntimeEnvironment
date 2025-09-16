@@ -1,5 +1,5 @@
-# Base image: lean, driver-agnostic runtime
-FROM ubuntu:22.04
+# Base image: match packaging environment (Ubuntu 24.04)
+FROM ubuntu:24.04
 
 # --- packages ---
 RUN apt-get update && \
@@ -13,8 +13,8 @@ RUN apt-get update && \
       libx11-6 libxrandr2 libxinerama1 libxi6 libxcursor1 libudev1 \
       libfreetype6 libssl3 libpulse0 libsdl2-2.0-0 fonts-dejavu-core \
       libvulkan1 vulkan-tools \
-      libatomic1 libyaml-0-2 libspdlog1 \
-      libtinyxml2-9 && \
+      libatomic1 libyaml-0-2 libspdlog1.12 \
+      libtinyxml2-10 libfmt9 liblttng-ust1t64 && \
     rm -rf /var/lib/apt/lists/*
 
 # NOTE: Do not install a specific NVIDIA driver inside the image.
@@ -23,7 +23,8 @@ RUN apt-get update && \
 # --- UE plugin symlinks ---
 # Provide unversioned names in standard lib dir so rclUE plugins resolve
 RUN ln -sf /usr/lib/x86_64-linux-gnu/libyaml-0.so.2 /usr/lib/x86_64-linux-gnu/libyaml.so && \
-    ln -sf /usr/lib/x86_64-linux-gnu/libspdlog.so.1 /usr/lib/x86_64-linux-gnu/libspdlog.so.1
+    ln -sf /usr/lib/x86_64-linux-gnu/libspdlog.so.1 /usr/lib/x86_64-linux-gnu/libspdlog.so && \
+    ln -sf /usr/lib/x86_64-linux-gnu/libfmt.so.9 /usr/lib/x86_64-linux-gnu/libfmt.so
 
 # --- add non‑root user that mirrors host UID/GID ---
 ARG UID=1000
@@ -33,8 +34,8 @@ ARG GID=1000
 RUN groupadd -r -f audio  && \
     groupadd -r -f video  && \
     groupadd -r -f render && \
-    groupadd -g $GID game && \
-    useradd  -u $UID -g $GID -m -s /bin/bash game && \
+    groupadd -g $GID -o game && \
+    useradd  -u $UID -o -g $GID -m -s /bin/bash game && \
     usermod  -aG audio,video,render game
 
 # Workspace

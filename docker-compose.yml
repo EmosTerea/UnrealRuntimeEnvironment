@@ -35,7 +35,7 @@ services:
       # Mount Vulkan/EGL driver JSONs from host so the loader can find NVIDIA
       - /usr/share/vulkan/icd.d:/usr/share/vulkan/icd.d:ro
       - /usr/share/glvnd/egl_vendor.d:/usr/share/glvnd/egl_vendor.d:ro
-      - ${HOME}/Unreal/projects/Drone2_packaged:/game
+      - ${HOME}/Games/DronePacked:/game
 
     # interactive container
     stdin_open: true
